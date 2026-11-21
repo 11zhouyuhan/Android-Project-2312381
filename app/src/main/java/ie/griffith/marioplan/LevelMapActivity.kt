@@ -1,7 +1,10 @@
 package ie.griffith.marioplan
 
 import android.content.Intent
+import android.hardware.Sensor
+import android.hardware.SensorManager
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -12,16 +15,22 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import ie.griffith.marioplan.model.DayKey
 import ie.griffith.marioplan.model.Quest
+import ie.griffith.marioplan.sensor.ShakeDetector
+import ie.griffith.marioplan.ui.screens.MapScreen
 import ie.griffith.marioplan.ui.theme.AdventureTheme
-import kotlin.collections.filter
+
 
 //opened with an explicit intent from the Calendar Home screen.
 class LevelMapActivity : ComponentActivity() {
+
+    private val quests = mutableStateListOf<Quest>()
+    private lateinit var sensorManager: SensorManager
+    private lateinit var shakeDetector: ShakeDetector
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val ids = intent.getIntArrayExtra("ids") ?: intArrayOf()
@@ -39,9 +48,12 @@ class LevelMapActivity : ComponentActivity() {
         val startQuests = ids.indices.map { i ->
             Quest(ids[i], titles[i], times[i], monsters[i], afternoon[i], done[i], images[i])
         }
+        quests.addAll(startQuests)
+        // Sensor setup: get the system sensor service and create the shake detector.
+        sensorManager = getSystemService(SENSOR_SERVICE) as SensorManager
+        shakeDetector = ShakeDetector { defeatNextMonster() }
         setContent {
             AdventureTheme {
-                val quests = remember { mutableStateListOf<Quest>().apply { addAll(startQuests) } }
                 val completed = quests.count { it.done }
                 val progress = if (quests.isEmpty()) 0f else completed.toFloat() / quests.size
                 BackHandler { sendResultAndFinish(quests, false) }
@@ -72,6 +84,35 @@ class LevelMapActivity : ComponentActivity() {
                     }
                 }
             }
+        }
+    }
+    // Start listening when the screen is visible ...
+    override fun onResume() {
+        super.onResume()
+        val accelerometer = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+        if (accelerometer != null) {
+            sensorManager.registerListener(
+                shakeDetector, accelerometer, SensorManager.SENSOR_DELAY_UI
+            )
+        } else {
+            Toast.makeText(this, "No accelerometer on this device", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    // ... and stop when it is not, to save battery.
+    override fun onPause() {
+        super.onPause()
+        sensorManager.unregisterListener(shakeDetector)
+    }
+
+    // A shake defeats the first monster that is not defeated yet.
+    private fun defeatNextMonster() {
+        val index = quests.indexOfFirst { !it.done }
+        if (index >= 0) {
+            quests[index] = quests[index].copy(done = true)
+            Toast.makeText(this, "You defeated ${quests[index].monster}!", Toast.LENGTH_SHORT).show()
+        } else {
+            Toast.makeText(this, "All monsters are already defeated", Toast.LENGTH_SHORT).show()
         }
     }
     // Sends the finished tasks back to MainActivity, then closes this screen.
