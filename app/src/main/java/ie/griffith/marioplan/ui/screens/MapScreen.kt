@@ -1,6 +1,7 @@
 package ie.griffith.marioplan.ui.screens
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -17,12 +18,18 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -45,8 +52,13 @@ fun MapScreen(
     completed: Int,
     onToggle: (Int) -> Unit,
     onProgress: () -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    shakePower: Float = 0f,
+    hits: Int = 0,
+    hitsNeeded: Int = 3
 ) {
+    // The monster that the next shake will hit.
+    val targetId = quests.firstOrNull { !it.done }?.id
     Column(
         modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -71,122 +83,202 @@ fun MapScreen(
             )
         }
         // The map takes all the space that is left on the screen.
-        Column(
+        Box(
             Modifier
                 .fillMaxWidth()
                 .weight(1f)
                 .clip(RoundedCornerShape(16.dp))
                 .background(colorResource(R.color.sky))
         ) {
-            Column(
-                Modifier
-                    .weight(1f)
-                    .verticalScroll(rememberScrollState())
-                    .padding(top = 12.dp)
-            ) {
-                quests.reversed().forEachIndexed { index, quest ->
-                    Column(
-                        modifier = Modifier
+            // Background drawn with Canvas: pixel clouds and two small hills.
+            Canvas(Modifier.matchParentSize()) {
+                val u = size.width / 40f            // size of one pixel block
+                val cloud = Color.White.copy(alpha = 0.6f)
+                val clouds = listOf(
+                    Offset(size.width * 0.10f, size.height * 0.08f),
+                    Offset(size.width * 0.58f, size.height * 0.30f),
+                    Offset(size.width * 0.05f, size.height * 0.55f)
+                )
+                for (c in clouds) {
+                    drawRect(cloud, Offset(c.x, c.y + 2 * u), Size(7 * u, u))
+                    drawRect(cloud, Offset(c.x + u, c.y + u), Size(5 * u, u))
+                    drawRect(cloud, Offset(c.x + 2 * u, c.y), Size(3 * u, u))
+                }
+                val hill = Color(0xFF8FBF6A).copy(alpha = 0.45f)
+                val ground = 20.dp.toPx()           // height of the ground at the bottom
+                drawRect(hill, Offset(0f, size.height - ground - 3 * u), Size(9 * u, 3 * u))
+                drawRect(hill, Offset(2 * u, size.height - ground - 5 * u), Size(5 * u, 2 * u))
+                drawRect(
+                    hill,
+                    Offset(size.width - 8 * u, size.height - ground - 3 * u),
+                    Size(8 * u, 3 * u)
+                )
+                drawRect(
+                    hill,
+                    Offset(size.width - 6 * u, size.height - ground - 4 * u),
+                    Size(4 * u, u)
+                )
+            }
+            Column(Modifier.fillMaxSize()) {
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .verticalScroll(rememberScrollState())
+                        .padding(top = 12.dp)
+                ) {
+                    // Goal flag at the end of the trail (top right).
+                    Row(
+                        Modifier
                             .fillMaxWidth()
-                            .padding(
-                                start = if (index % 2 == 0) 16.dp else 80.dp,
-                                end = if (index % 2 == 0) 80.dp else 16.dp
-                            )
-                            .clickable { onToggle(quest.id) }
+                            .padding(end = 40.dp),
+                        horizontalArrangement = Arrangement.End
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(4.dp)
+                        Image(
+                            painter = painterResource(R.drawable.flag_green),
+                            contentDescription = "Goal flag",
+                            modifier = Modifier.size(40.dp)
+                        )
+                    }
+                    quests.reversed().forEachIndexed { index, quest ->
+                        val onLeft = index % 2 == 0
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp),
+                            horizontalAlignment = if (onLeft) Alignment.Start else Alignment.End
                         ) {
-                            Image(
-                                painter = painterResource(quest.image),
-                                contentDescription = quest.monster,
-                                modifier = Modifier.size(36.dp)
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(
-                                    quest.title,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Spacer(Modifier.height(3.dp))
-                                Text(
-                                    if (quest.done) "✓ DEFEATED" else "PENDING",
-                                    modifier = Modifier
-                                        .background(
-                                            if (quest.done) MaterialTheme.colorScheme.primary
-                                            else MaterialTheme.colorScheme.surface,
-                                            RoundedCornerShape(3.dp)
+                            // One platform with a monster standing on it.
+                            Column(
+                                Modifier
+                                    .fillMaxWidth(0.5f)
+                                    .clickable { onToggle(quest.id) }
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.padding(vertical = 4.dp)
+                                ) {
+                                    // A defeated monster is shown in gray and a bit see-through.
+                                    Image(
+                                        painter = painterResource(quest.image),
+                                        contentDescription = quest.monster,
+                                        modifier = Modifier.size(44.dp),
+                                        alpha = if (quest.done) 0.5f else 1f,
+                                        colorFilter = if (quest.done) {
+                                            ColorFilter.colorMatrix(
+                                                ColorMatrix().apply { setToSaturation(0f) }
+                                            )
+                                        } else null
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    Column(Modifier.weight(1f)) {
+                                        Text(
+                                            quest.title,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onSurface
                                         )
-                                        .padding(horizontal = 5.dp, vertical = 2.dp),
-                                    color = if (quest.done) MaterialTheme.colorScheme.onPrimary
-                                    else colorResource(R.color.brown),
-                                    fontSize = 8.sp,
-                                    fontWeight = FontWeight.Bold
+                                        Spacer(Modifier.height(3.dp))
+                                        Text(
+                                            if (quest.done) "✓ DEFEATED" else "✖ PENDING",
+                                            modifier = Modifier
+                                                .background(
+                                                    if (quest.done) MaterialTheme.colorScheme.primary
+                                                    else MaterialTheme.colorScheme.surface,
+                                                    RoundedCornerShape(3.dp)
+                                                )
+                                                .padding(horizontal = 5.dp, vertical = 2.dp),
+                                            color = if (quest.done) MaterialTheme.colorScheme.onPrimary
+                                            else colorResource(R.color.brown),
+                                            fontSize = 8.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                        // Health bar, only for the monster that will be hit next.
+                                        if (quest.id == targetId) {
+                                            Spacer(Modifier.height(3.dp))
+                                            LinearProgressIndicator(
+                                                progress = { (hitsNeeded - hits).toFloat() / hitsNeeded },
+                                                modifier = Modifier
+                                                    .fillMaxWidth(0.8f)
+                                                    .height(5.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                                // The platform: a grass layer on top of a thick dirt block.
+                                Box(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .height(6.dp)
+                                        .background(colorResource(R.color.grass))
+                                )
+                                Box(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .height(16.dp)
+                                        .background(colorResource(R.color.brown))
                                 )
                             }
                         }
-                        Box(
-                            Modifier
-                                .fillMaxWidth()
-                                .height(6.dp)
-                                .background(colorResource(R.color.grass))
-                        )
-                        Box(
-                            Modifier
-                                .fillMaxWidth()
-                                .height(8.dp)
-                                .background(colorResource(R.color.brown))
-                        )
+                        Spacer(Modifier.height(14.dp))
                     }
-                    Spacer(Modifier.height(10.dp))
                 }
-            }
-            // The player and the ground are fixed at the bottom of the map.
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 24.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Image(
-                    painter = painterResource(R.drawable.hero_blue),
-                    contentDescription = "You",
-                    modifier = Modifier.size(40.dp)
+                // The player stands near the right side, on the ground.
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(end = 60.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Spacer(Modifier.weight(1f))
+                    Image(
+                        painter = painterResource(R.drawable.hero_blue),
+                        contentDescription = "You",
+                        modifier = Modifier.size(40.dp)
+                    )
+                    Text(
+                        "YOU",
+                        modifier = Modifier
+                            .padding(start = 4.dp)
+                            .background(Color.White.copy(alpha = 0.7f), RoundedCornerShape(3.dp))
+                            .padding(horizontal = 4.dp, vertical = 1.dp),
+                        color = MaterialTheme.colorScheme.primary,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(8.dp)
+                        .background(colorResource(R.color.grass))
                 )
-                Text(
-                    " YOU",
-                    color = MaterialTheme.colorScheme.primary,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(12.dp)
+                        .background(colorResource(R.color.brown))
                 )
             }
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .height(8.dp)
-                    .background(colorResource(R.color.grass))
-            )
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .height(12.dp)
-                    .background(colorResource(R.color.brown))
-            )
         }
         PaperCard {
             Text(
-                "Shake your phone to jump",
+                "Shake your phone to attack!",
                 fontWeight = FontWeight.Bold,
                 fontSize = 13.sp,
                 color = MaterialTheme.colorScheme.onSurface
             )
             Text(
-                "Tap a monster to update its task.",
+                "$hitsNeeded hits defeat a monster. Or tap a monster to update its task.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontSize = 11.sp
+            )
+            Spacer(Modifier.height(6.dp))
+            // Live shake power, drawn from the accelerometer readings.
+            LinearProgressIndicator(
+                progress = { shakePower },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(8.dp)
             )
         }
         Row(
