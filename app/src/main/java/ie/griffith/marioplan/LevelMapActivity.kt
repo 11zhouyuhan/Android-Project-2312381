@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import ie.griffith.marioplan.model.DayKey
@@ -22,12 +23,18 @@ import ie.griffith.marioplan.model.Quest
 import ie.griffith.marioplan.sensor.ShakeDetector
 import ie.griffith.marioplan.ui.screens.MapScreen
 import ie.griffith.marioplan.ui.theme.AdventureTheme
-
+import kotlin.math.max
 
 //opened with an explicit intent from the Calendar Home screen.
 class LevelMapActivity : ComponentActivity() {
 
     private val quests = mutableStateListOf<Quest>()
+
+    // Hits the current monster has taken (0..HITS_NEEDED).
+    private val hits = mutableStateOf(0)
+
+    // Strength of the current movement (0..1) for the power bar.
+    private val shakePower = mutableStateOf(0f)
     private lateinit var sensorManager: SensorManager
     private lateinit var shakeDetector: ShakeDetector
 
@@ -51,7 +58,14 @@ class LevelMapActivity : ComponentActivity() {
         quests.addAll(startQuests)
         // Sensor setup: get the system sensor service and create the shake detector.
         sensorManager = getSystemService(SENSOR_SERVICE) as SensorManager
-        shakeDetector = ShakeDetector { defeatNextMonster() }
+        shakeDetector = ShakeDetector(
+            onShake = { hitMonster() },
+            onForce = { force ->
+                // The power bar rises at once and falls slowly.
+                val level = (force / MAX_FORCE).coerceIn(0f, 1f)
+                shakePower.value = max(level, shakePower.value * 0.85f)
+            }
+        )
         setContent {
             AdventureTheme {
                 val completed = quests.count { it.done }
@@ -77,16 +91,21 @@ class LevelMapActivity : ComponentActivity() {
                                 if (index >= 0) {
                                     quests[index] = quests[index].copy(done = !quests[index].done)
                                 }
+                                hits.value = 0
                             },
                             onProgress = { sendResultAndFinish(quests, true) },
-                            onBack = { sendResultAndFinish(quests, false) }
+                            onBack = { sendResultAndFinish(quests, false) },
+                            shakePower = shakePower.value,
+                            hits = hits.value,
+                            hitsNeeded = HITS_NEEDED
                         )
                     }
                 }
             }
         }
     }
-    // Start listening when the screen is visible ...
+
+    // Start listening when the screen is visible
     override fun onResume() {
         super.onResume()
         val accelerometer = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
@@ -99,22 +118,29 @@ class LevelMapActivity : ComponentActivity() {
         }
     }
 
-    // ... and stop when it is not, to save battery.
+    // and stop when it is not, to save battery.
     override fun onPause() {
         super.onPause()
         sensorManager.unregisterListener(shakeDetector)
     }
 
-    // A shake defeats the first monster that is not defeated yet.
-    private fun defeatNextMonster() {
+    // Each shake hits the first monster that is not defeated yet.
+    // After HITS_NEEDED hits the monster is defeated and its task is done.
+    private fun hitMonster() {
         val index = quests.indexOfFirst { !it.done }
-        if (index >= 0) {
-            quests[index] = quests[index].copy(done = true)
-            Toast.makeText(this, "You defeated ${quests[index].monster}!", Toast.LENGTH_SHORT).show()
-        } else {
+        if (index < 0) {
             Toast.makeText(this, "All monsters are already defeated", Toast.LENGTH_SHORT).show()
+            return
+        }
+        hits.value = hits.value + 1
+        if (hits.value >= HITS_NEEDED) {
+            quests[index] = quests[index].copy(done = true)
+            hits.value = 0
+            Toast.makeText(this, "You defeated ${quests[index].monster}!", Toast.LENGTH_SHORT)
+                .show()
         }
     }
+
     // Sends the finished tasks back to MainActivity, then closes this screen.
     private fun sendResultAndFinish(quests: List<Quest>, goProgress: Boolean) {
         val data = Intent().apply {
@@ -123,5 +149,13 @@ class LevelMapActivity : ComponentActivity() {
         }
         setResult(RESULT_OK, data)
         finish()
+    }
+
+    companion object {
+        // Number of shakes needed to defeat one monster.
+        private const val HITS_NEEDED = 3
+
+        // Force that fills the power bar completely.
+        private const val MAX_FORCE = 10f
     }
 }

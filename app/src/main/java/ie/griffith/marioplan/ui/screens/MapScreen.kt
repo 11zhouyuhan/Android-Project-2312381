@@ -198,8 +198,11 @@ fun MapScreen(
                                             LinearProgressIndicator(
                                                 progress = { (hitsNeeded - hits).toFloat() / hitsNeeded },
                                                 modifier = Modifier
-                                                    .fillMaxWidth(0.8f)
-                                                    .height(5.dp)
+                                                    .fillMaxWidth(0.9f)
+                                                    .height(10.dp)
+                                                    .clip(RoundedCornerShape(5.dp)),
+                                                color = Color(0xFFE53935),
+                                                trackColor = Color(0xFF5D4037)
                                             )
                                         }
                                     }
