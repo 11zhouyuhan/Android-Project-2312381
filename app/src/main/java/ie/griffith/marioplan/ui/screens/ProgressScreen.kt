@@ -43,9 +43,9 @@ import ie.griffith.marioplan.ui.components.RewardCard
 import ie.griffith.marioplan.ui.components.StatCard
 import java.util.Calendar
 
-//Progress
+// Progress screen: completion percentage, statistics, a week bar chart and rewards.
 @Composable
- fun ProgressScreen(
+fun ProgressScreen(
     total: Int,
     completed: Int,
     progress: Float,
@@ -53,7 +53,9 @@ import java.util.Calendar
     onHome: () -> Unit
 ) {
     val context = LocalContext.current
+    // Completion in percent; the last bar of the chart uses this live value.
     val percent = (progress * 100).toInt()
+    // The chart height depends on the screen height so everything fits on small phones.
     val screenHeight = LocalConfiguration.current.screenHeightDp
     val chartHeight = (screenHeight * 0.14f).dp.coerceIn(72.dp, 130.dp)
     // Day-of-month of the 7 days that end on the selected day (real dates).
@@ -68,6 +70,7 @@ import java.util.Calendar
         modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
+        // The content scrolls if the screen is too small, the buttons below stay in place.
         Column(
             modifier = Modifier
                 .weight(1f)
@@ -138,6 +141,7 @@ import java.util.Calendar
                     fontSize = 10.sp
                 )
                 Spacer(Modifier.height(6.dp))
+                // The first six bars are example history; the last bar is today's real progress.
                 WeekChart(
                     values = listOf(40, 60, 80, 40, 100, 80, percent),
                     days = weekDays,
@@ -149,6 +153,7 @@ import java.util.Calendar
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface
             )
+            // Rewards unlock when enough tasks are completed.
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 RewardCard("First victory", R.drawable.star, completed >= 1, Modifier.weight(1f))
                 RewardCard("Triple clear", R.drawable.gem, completed >= 3, Modifier.weight(1f))
@@ -160,6 +165,7 @@ import java.util.Calendar
                 )
             }
         }
+        // Bottom buttons with the same height; Home goes back, Share opens the share sheet.
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -196,6 +202,7 @@ import java.util.Calendar
     }
 }
 // Bar chart of the week. All bars stand on one baseline and grow upwards;
+// the day numbers are in their own row below the bars.
 @Composable
 private fun WeekChart(values: List<Int>, days: List<Int>, chartHeight: Dp) {
     // dp per percent; 24dp are kept free for the percentage text above a bar.

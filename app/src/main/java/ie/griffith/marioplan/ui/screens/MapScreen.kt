@@ -43,7 +43,7 @@ import ie.griffith.marioplan.ui.components.MainButton
 import ie.griffith.marioplan.ui.components.PaperCard
 import ie.griffith.marioplan.ui.components.ProgressSummary
 
-//Level map
+// Level Map screen: shows each task as a monster on a platform; a shake hits the next monster.
 @Composable
 fun MapScreen(
     quests: List<Quest>,
@@ -53,7 +53,9 @@ fun MapScreen(
     onToggle: (Int) -> Unit,
     onProgress: () -> Unit,
     onBack: () -> Unit,
+    // shakePower: 0..1 value from the accelerometer for the power bar.
     shakePower: Float = 0f,
+    // hits: how many times the current monster has been hit; hitsNeeded: hits to defeat it.
     hits: Int = 0,
     hitsNeeded: Int = 3
 ) {
@@ -139,6 +141,7 @@ fun MapScreen(
                             modifier = Modifier.size(40.dp)
                         )
                     }
+                    // Draw the quests from top to bottom; platforms alternate between left and right.
                     quests.reversed().forEachIndexed { index, quest ->
                         val onLeft = index % 2 == 0
                         Column(
@@ -196,6 +199,7 @@ fun MapScreen(
                                         if (quest.id == targetId) {
                                             Spacer(Modifier.height(3.dp))
                                             LinearProgressIndicator(
+                                                // Health left = (hits needed - hits taken) / hits needed.
                                                 progress = { (hitsNeeded - hits).toFloat() / hitsNeeded },
                                                 modifier = Modifier
                                                     .fillMaxWidth(0.9f)
@@ -249,6 +253,7 @@ fun MapScreen(
                         fontWeight = FontWeight.Bold
                     )
                 }
+                // Ground at the bottom of the map: grass on top of dirt.
                 Box(
                     Modifier
                         .fillMaxWidth()
@@ -263,6 +268,7 @@ fun MapScreen(
                 )
             }
         }
+        // Instruction card with the live shake-power bar.
         PaperCard {
             Text(
                 "Shake your phone to attack!",
@@ -284,6 +290,7 @@ fun MapScreen(
                     .height(8.dp)
             )
         }
+        // Navigation buttons: back to the calendar or on to the progress screen.
         Row(
             modifier = Modifier
                 .fillMaxWidth()

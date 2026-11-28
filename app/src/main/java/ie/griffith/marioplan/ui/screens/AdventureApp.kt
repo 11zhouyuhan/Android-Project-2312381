@@ -28,8 +28,10 @@ import ie.griffith.marioplan.model.currentDay
 import ie.griffith.marioplan.ui.components.AddQuestDialog
 import kotlinx.coroutines.delay
 
+// Root composable: holds the app state and switches between the three screens (Home, Map, Progress).
 @Composable
- fun AdventureApp() {
+fun AdventureApp() {
+    // State: which screen is shown. When it changes, Compose redraws the screen.
     var screen by remember { mutableStateOf(Screen.Home) }
     var today by remember { mutableStateOf(currentDay()) }
     var selected by remember { mutableStateOf(today) }
@@ -46,6 +48,7 @@ import kotlinx.coroutines.delay
             }
         }
     }
+    // The list of tasks. mutableStateListOf makes the UI update when a task changes.
     val quests = remember {
         mutableStateListOf(
             Quest(1, "Read 10 pages", "08:00", "Moss slime", false, true, R.drawable.monster_slime),
@@ -87,8 +90,10 @@ import kotlinx.coroutines.delay
             )
         )
     }
+    // Values for the progress bar, calculated from the task list.
     val completed = quests.count { it.done }
     val progress = if (quests.isEmpty()) 0f else completed.toFloat() / quests.size
+    // Flips a task between done and not done (used by tapping a task or a monster).
     val toggle: (Int) -> Unit = { id ->
         val index = quests.indexOfFirst { it.id == id }
         if (index >= 0) {
@@ -121,6 +126,7 @@ import kotlinx.coroutines.delay
                 .safeDrawingPadding()
                 .padding(horizontal = 16.dp)
         ) {
+            // System back button: Map and Progress go back to Home; Home closes the app.
             BackHandler(enabled = screen != Screen.Home) {
                 screen = Screen.Home
             }
@@ -134,6 +140,7 @@ import kotlinx.coroutines.delay
                     completed = completed,
                     onToggle = toggle,
                     onAdd = { showAdd = true },
+                    // Explicit intent: open LevelMapActivity and send it the tasks as extras.
                     onMap = { val intent = Intent(context, LevelMapActivity::class.java).apply {
                         putExtra("ids", quests.map { it.id }.toIntArray())
                         putExtra("titles", quests.map { it.title }.toTypedArray())
@@ -167,6 +174,7 @@ import kotlinx.coroutines.delay
             }
         }
     }
+    // Dialog for adding a new task; the new task gets a default time and monster.
     if (showAdd) {
         AddQuestDialog(
             onDismiss = { showAdd = false },

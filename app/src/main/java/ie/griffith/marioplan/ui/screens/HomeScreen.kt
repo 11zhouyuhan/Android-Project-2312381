@@ -25,9 +25,9 @@ import ie.griffith.marioplan.ui.components.ProgressSummary
 import ie.griffith.marioplan.ui.components.QuestRow
 import ie.griffith.marioplan.ui.components.SectionLabel
 
-//Home
+// Home screen: calendar, daily progress and the task list split into morning and afternoon.
 @Composable
- fun HomeScreen(
+fun HomeScreen(
     quests: List<Quest>,
     today: DayKey,
     selected: DayKey,
@@ -38,8 +38,10 @@ import ie.griffith.marioplan.ui.components.SectionLabel
     onAdd: () -> Unit,
     onMap: () -> Unit
 ) {
+    // Split the tasks into the two parts of the day.
     val morning = quests.filter { !it.afternoon }
     val afternoon = quests.filter { it.afternoon }
+    // Title above the list: "Today, ..." for the current day, the full date for other days.
     val dayLabel = if (selected == today) {
         "Today, ${selected.weekdayName()} ${selected.day}"
     } else {
@@ -51,7 +53,9 @@ import ie.griffith.marioplan.ui.components.SectionLabel
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Header("A little progress, every day", "MY ADVENTURE", R.drawable.hero_green)
+        // Month calendar: tapping a day selects it.
         CalendarCard(today, selected, onDay)
+        // Progress bar with the number of completed tasks.
         ProgressSummary(completed, quests.size, progress)
         Row(Modifier.fillMaxWidth()) {
             Text(
@@ -66,6 +70,7 @@ import ie.griffith.marioplan.ui.components.SectionLabel
                 fontSize = 12.sp
             )
         }
+        // The task list scrolls; the two buttons below always stay at the bottom.
         Column(
             modifier = Modifier
                 .weight(1f)
@@ -73,10 +78,12 @@ import ie.griffith.marioplan.ui.components.SectionLabel
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             SectionLabel("MORNING", morning)
+            // Tapping a task row marks it as done or not done.
             morning.forEach { quest -> QuestRow(quest) { onToggle(quest.id) } }
             SectionLabel("AFTERNOON", afternoon)
             afternoon.forEach { quest -> QuestRow(quest) { onToggle(quest.id) } }
         }
+        // Add Task opens the add dialog; Level Map opens LevelMapActivity (explicit intent).
         Row(
             modifier = Modifier
                 .fillMaxWidth()
