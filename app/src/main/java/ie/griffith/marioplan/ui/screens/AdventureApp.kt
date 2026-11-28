@@ -1,6 +1,7 @@
 package ie.griffith.marioplan.ui.screens
 
 import android.content.Intent
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
@@ -120,6 +121,9 @@ import kotlinx.coroutines.delay
                 .safeDrawingPadding()
                 .padding(horizontal = 16.dp)
         ) {
+            BackHandler(enabled = screen != Screen.Home) {
+                screen = Screen.Home
+            }
             when (screen) {
                 Screen.Home -> HomeScreen(
                     quests = quests,
