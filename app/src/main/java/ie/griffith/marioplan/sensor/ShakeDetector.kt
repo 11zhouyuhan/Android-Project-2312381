@@ -35,6 +35,7 @@ class ShakeDetector(
 
         val now = System.currentTimeMillis()
         if (abs(force) > SHAKE_THRESHOLD && now - lastShakeTime > SHAKE_GAP_MS) {
+            armed = false
             lastShakeTime = now
             onShake()
         }
