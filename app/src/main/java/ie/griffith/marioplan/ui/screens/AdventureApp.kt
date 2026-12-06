@@ -22,6 +22,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import ie.griffith.marioplan.LevelMapActivity
 import ie.griffith.marioplan.R
+import ie.griffith.marioplan.data.TaskDatabase
 import ie.griffith.marioplan.model.Quest
 import ie.griffith.marioplan.model.Screen
 import ie.griffith.marioplan.model.currentDay
@@ -31,6 +32,9 @@ import kotlinx.coroutines.delay
 // Root composable: holds the app state and switches between the three screens (Home, Map, Progress).
 @Composable
 fun AdventureApp() {
+    val context = LocalContext.current
+    // SQLite database: every change to a task is also saved here.
+    val db = remember { TaskDatabase(context) }
     // State: which screen is shown. When it changes, Compose redraws the screen.
     var screen by remember { mutableStateOf(Screen.Home) }
     var today by remember { mutableStateOf(currentDay()) }
@@ -48,47 +52,10 @@ fun AdventureApp() {
             }
         }
     }
-    // The list of tasks. mutableStateListOf makes the UI update when a task changes.
+    // The list of tasks, loaded from the database when the app starts.
+    // mutableStateListOf makes the UI update when a task changes.
     val quests = remember {
-        mutableStateListOf(
-            Quest(1, "Read 10 pages", "08:00", "Moss slime", false, true, R.drawable.monster_slime),
-            Quest(
-                2,
-                "Review lecture notes",
-                "09:30",
-                "Cloud bat",
-                false,
-                true,
-                R.drawable.monster_bat
-            ),
-            Quest(
-                3,
-                "Drink 2L of water",
-                "11:00",
-                "Coral crab",
-                false,
-                true,
-                R.drawable.monster_crab
-            ),
-            Quest(
-                4,
-                "Finish app wireframes",
-                "14:00",
-                "Mist ghost",
-                true,
-                false,
-                R.drawable.monster_ghost
-            ),
-            Quest(
-                5,
-                "Walk for 20 minutes",
-                "16:30",
-                "Amber blob",
-                true,
-                false,
-                R.drawable.monster_blob
-            )
-        )
+        mutableStateListOf<Quest>().apply { addAll(db.getAll()) }
     }
     // Values for the progress bar, calculated from the task list.
     val completed = quests.count { it.done }
@@ -97,11 +64,11 @@ fun AdventureApp() {
     val toggle: (Int) -> Unit = { id ->
         val index = quests.indexOfFirst { it.id == id }
         if (index >= 0) {
-            quests[index] = quests[index].copy(done = !quests[index].done)
+            val updated = quests[index].copy(done = !quests[index].done)
+            quests[index] = updated
+            db.updateDone(updated.id, updated.done)
         }
     }
-    val context = LocalContext.current
-    // Receives the result sent back by LevelMapActivity.
     val mapLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
@@ -109,7 +76,12 @@ fun AdventureApp() {
         if (data != null) {
             val doneIds = data.getIntArrayExtra("doneIds")?.toSet() ?: emptySet()
             for (i in quests.indices) {
-                quests[i] = quests[i].copy(done = quests[i].id in doneIds)
+                val nowDone = quests[i].id in doneIds
+                // Only touch the database when a quest actually changed.
+                if (quests[i].done != nowDone) {
+                    quests[i] = quests[i].copy(done = nowDone)
+                    db.updateDone(quests[i].id, nowDone)
+                }
             }
             if (data.getBooleanExtra("goProgress", false)) {
                 screen = Screen.Progress
@@ -141,20 +113,23 @@ fun AdventureApp() {
                     onToggle = toggle,
                     onAdd = { showAdd = true },
                     // Explicit intent: open LevelMapActivity and send it the tasks as extras.
-                    onMap = { val intent = Intent(context, LevelMapActivity::class.java).apply {
-                        putExtra("ids", quests.map { it.id }.toIntArray())
-                        putExtra("titles", quests.map { it.title }.toTypedArray())
-                        putExtra("times", quests.map { it.time }.toTypedArray())
-                        putExtra("monsters", quests.map { it.monster }.toTypedArray())
-                        putExtra("afternoon", quests.map { it.afternoon }.toBooleanArray())
-                        putExtra("done", quests.map { it.done }.toBooleanArray())
-                        putExtra("images", quests.map { it.image }.toIntArray())
-                        putExtra("year", selected.year)
-                        putExtra("month", selected.month)
-                        putExtra("day", selected.day )
+                    onMap = {
+                        val intent = Intent(context, LevelMapActivity::class.java).apply {
+                            putExtra("ids", quests.map { it.id }.toIntArray())
+                            putExtra("titles", quests.map { it.title }.toTypedArray())
+                            putExtra("times", quests.map { it.time }.toTypedArray())
+                            putExtra("monsters", quests.map { it.monster }.toTypedArray())
+                            putExtra("afternoon", quests.map { it.afternoon }.toBooleanArray())
+                            putExtra("done", quests.map { it.done }.toBooleanArray())
+                            putExtra("images", quests.map { it.image }.toIntArray())
+                            putExtra("year", selected.year)
+                            putExtra("month", selected.month)
+                            putExtra("day", selected.day)
+                        }
+                        mapLauncher.launch(intent)
                     }
-                        mapLauncher.launch(intent) }
                 )
+
                 Screen.Map -> MapScreen(
                     quests = quests,
                     selected = selected,
@@ -164,6 +139,7 @@ fun AdventureApp() {
                     onProgress = { screen = Screen.Progress },
                     onBack = { screen = Screen.Home }
                 )
+
                 Screen.Progress -> ProgressScreen(
                     total = quests.size,
                     completed = completed,
@@ -179,17 +155,17 @@ fun AdventureApp() {
         AddQuestDialog(
             onDismiss = { showAdd = false },
             onAdd = { title, afternoon ->
-                quests.add(
-                    Quest(
-                        id = (quests.maxOfOrNull { it.id } ?: 0) + 1,
-                        title = title,
-                        time = if (afternoon) "15:00" else "10:00",
-                        monster = "Forest sprite",
-                        afternoon = afternoon,
-                        done = false,
-                        image = R.drawable.monster_sprite
-                    )
+                val quest = Quest(
+                    id = (quests.maxOfOrNull { it.id } ?: 0) + 1,
+                    title = title,
+                    time = if (afternoon) "15:00" else "10:00",
+                    monster = "Forest sprite",
+                    afternoon = afternoon,
+                    done = false,
+                    image = R.drawable.monster_sprite
                 )
+                quests.add(quest)
+                db.insert(quest)
                 showAdd = false
             }
         )
