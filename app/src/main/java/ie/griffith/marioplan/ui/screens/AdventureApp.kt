@@ -151,6 +151,7 @@ fun AdventureApp() {
                     completed = completed,
                     progress = progress,
                     selected = selected,
+                    allQuests = quests,
                     onHome = { screen = Screen.Home }
                 )
             }

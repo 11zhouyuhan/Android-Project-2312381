@@ -26,7 +26,7 @@ import androidx.compose.ui.unit.sp
 import ie.griffith.marioplan.R
 
 @Composable
- fun ProgressSummary(completed: Int, total: Int, progress: Float) {
+fun ProgressSummary(completed: Int, total: Int, progress: Float) {
     PaperCard(color = MaterialTheme.colorScheme.surfaceVariant) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Image(
@@ -57,7 +57,7 @@ import ie.griffith.marioplan.R
     }
 }
 @Composable
- fun ProgressTrack(progress: Float) {
+fun ProgressTrack(progress: Float) {
     Box(
         Modifier
             .fillMaxWidth()

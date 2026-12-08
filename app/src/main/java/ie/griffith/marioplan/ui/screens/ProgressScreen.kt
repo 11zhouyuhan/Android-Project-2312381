@@ -34,7 +34,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ie.griffith.marioplan.R
+import ie.griffith.marioplan.data.dateKey
 import ie.griffith.marioplan.model.DayKey
+import ie.griffith.marioplan.model.Quest
 import ie.griffith.marioplan.ui.components.Header
 import ie.griffith.marioplan.ui.components.MainButton
 import ie.griffith.marioplan.ui.components.PaperCard
@@ -50,6 +52,7 @@ fun ProgressScreen(
     completed: Int,
     progress: Float,
     selected: DayKey,
+    allQuests: List<Quest>,
     onHome: () -> Unit
 ) {
     val context = LocalContext.current
@@ -58,13 +61,20 @@ fun ProgressScreen(
     // The chart height depends on the screen height so everything fits on small phones.
     val screenHeight = LocalConfiguration.current.screenHeightDp
     val chartHeight = (screenHeight * 0.14f).dp.coerceIn(72.dp, 130.dp)
-    // Day-of-month of the 7 days that end on the selected day (real dates).
-    val weekDays = (0..6).map { index ->
-        Calendar.getInstance().apply {
+    // The 7 real days that end on the selected day.
+    val week = (0..6).map { index ->
+        val cal = Calendar.getInstance().apply {
             clear()
             set(selected.year, selected.month, selected.day)
             add(Calendar.DAY_OF_MONTH, index - 6)
-        }.get(Calendar.DAY_OF_MONTH)
+        }
+        DayKey(cal.get(Calendar.YEAR), cal.get(Calendar.MONTH), cal.get(Calendar.DAY_OF_MONTH))
+    }
+    val weekDays = week.map { it.day }
+    // Completion percent of each of those days, read from the saved tasks (0 if a day has no tasks).
+    val weekPercents = week.map { day ->
+        val dayTasks = allQuests.filter { it.date == day.dateKey() }
+        if (dayTasks.isEmpty()) 0 else dayTasks.count { it.done } * 100 / dayTasks.size
     }
     Column(
         modifier = Modifier.fillMaxSize(),
@@ -143,7 +153,7 @@ fun ProgressScreen(
                 Spacer(Modifier.height(6.dp))
                 // The first six bars are example history; the last bar is today's real progress.
                 WeekChart(
-                    values = listOf(40, 60, 80, 40, 100, 80, percent),
+                    values = weekPercents,
                     days = weekDays,
                     chartHeight = chartHeight
                 )
