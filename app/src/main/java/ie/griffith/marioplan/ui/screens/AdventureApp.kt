@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import ie.griffith.marioplan.LevelMapActivity
 import ie.griffith.marioplan.R
 import ie.griffith.marioplan.data.TaskDatabase
+import ie.griffith.marioplan.data.dateKey
 import ie.griffith.marioplan.model.Quest
 import ie.griffith.marioplan.model.Screen
 import ie.griffith.marioplan.model.currentDay
@@ -57,9 +58,12 @@ fun AdventureApp() {
     val quests = remember {
         mutableStateListOf<Quest>().apply { addAll(db.getAll()) }
     }
-    // Values for the progress bar, calculated from the task list.
-    val completed = quests.count { it.done }
-    val progress = if (quests.isEmpty()) 0f else completed.toFloat() / quests.size
+    // Only the tasks of the day chosen in the calendar are shown.
+    val selectedKey = selected.dateKey()
+    val dayQuests = quests.filter { it.date == selectedKey }
+    // Values for the progress bar, calculated from the selected day's tasks.
+    val completed = dayQuests.count { it.done }
+    val progress = if (dayQuests.isEmpty()) 0f else completed.toFloat() / dayQuests.size
     // Flips a task between done and not done (used by tapping a task or a monster).
     val toggle: (Int) -> Unit = { id ->
         val index = quests.indexOfFirst { it.id == id }
@@ -76,6 +80,8 @@ fun AdventureApp() {
         if (data != null) {
             val doneIds = data.getIntArrayExtra("doneIds")?.toSet() ?: emptySet()
             for (i in quests.indices) {
+                // The map only knows the selected day, so leave other days untouched.
+                if (quests[i].date != selectedKey) continue
                 val nowDone = quests[i].id in doneIds
                 // Only touch the database when a quest actually changed.
                 if (quests[i].done != nowDone) {
@@ -104,7 +110,7 @@ fun AdventureApp() {
             }
             when (screen) {
                 Screen.Home -> HomeScreen(
-                    quests = quests,
+                    quests = dayQuests,
                     today = today,
                     selected = selected,
                     onDay = { selected = it },
@@ -115,13 +121,13 @@ fun AdventureApp() {
                     // Explicit intent: open LevelMapActivity and send it the tasks as extras.
                     onMap = {
                         val intent = Intent(context, LevelMapActivity::class.java).apply {
-                            putExtra("ids", quests.map { it.id }.toIntArray())
-                            putExtra("titles", quests.map { it.title }.toTypedArray())
-                            putExtra("times", quests.map { it.time }.toTypedArray())
-                            putExtra("monsters", quests.map { it.monster }.toTypedArray())
-                            putExtra("afternoon", quests.map { it.afternoon }.toBooleanArray())
-                            putExtra("done", quests.map { it.done }.toBooleanArray())
-                            putExtra("images", quests.map { it.image }.toIntArray())
+                            putExtra("ids", dayQuests.map { it.id }.toIntArray())
+                            putExtra("titles", dayQuests.map { it.title }.toTypedArray())
+                            putExtra("times", dayQuests.map { it.time }.toTypedArray())
+                            putExtra("monsters", dayQuests.map { it.monster }.toTypedArray())
+                            putExtra("afternoon", dayQuests.map { it.afternoon }.toBooleanArray())
+                            putExtra("done", dayQuests.map { it.done }.toBooleanArray())
+                            putExtra("images", dayQuests.map { it.image }.toIntArray())
                             putExtra("year", selected.year)
                             putExtra("month", selected.month)
                             putExtra("day", selected.day)
@@ -131,7 +137,7 @@ fun AdventureApp() {
                 )
 
                 Screen.Map -> MapScreen(
-                    quests = quests,
+                    quests = dayQuests,
                     selected = selected,
                     progress = progress,
                     completed = completed,
@@ -141,7 +147,7 @@ fun AdventureApp() {
                 )
 
                 Screen.Progress -> ProgressScreen(
-                    total = quests.size,
+                    total = dayQuests.size,
                     completed = completed,
                     progress = progress,
                     selected = selected,
@@ -162,7 +168,8 @@ fun AdventureApp() {
                     monster = "Forest sprite",
                     afternoon = afternoon,
                     done = false,
-                    image = R.drawable.monster_sprite
+                    image = R.drawable.monster_sprite,
+                    date = selectedKey
                 )
                 quests.add(quest)
                 db.insert(quest)

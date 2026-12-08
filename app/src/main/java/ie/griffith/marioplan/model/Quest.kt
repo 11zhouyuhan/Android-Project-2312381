@@ -9,5 +9,6 @@ data class Quest(
     val monster: String,
     val afternoon: Boolean,
     val done: Boolean,
-    @DrawableRes val image: Int
+    @DrawableRes val image: Int,
+    val date: String = ""
 )

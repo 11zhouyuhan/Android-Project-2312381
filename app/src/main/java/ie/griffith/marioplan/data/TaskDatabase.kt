@@ -5,13 +5,17 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import ie.griffith.marioplan.R
+import ie.griffith.marioplan.model.DayKey
 import ie.griffith.marioplan.model.Quest
+import ie.griffith.marioplan.model.currentDay
 
+// Turns a calendar day into the text saved in the database.
+fun DayKey.dateKey(): String = "$year-$month-$day"
 // SQLite database that stores the quest list, so tasks survive closing the app.
 class TaskDatabase(context: Context) :
     SQLiteOpenHelper(context, DB_NAME, null, DB_VERSION) {
 
-    // Called once, the first time the database file is created: make the table and add the starter quests.
+    // Called once, the first time the database file is created: make the table and add the starter quests (on today).
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
             "CREATE TABLE $TABLE (" +
@@ -21,9 +25,11 @@ class TaskDatabase(context: Context) :
                     "monster TEXT NOT NULL, " +
                     "afternoon INTEGER NOT NULL, " +
                     "done INTEGER NOT NULL, " +
-                    "image TEXT NOT NULL)"
+                    "image TEXT NOT NULL, " +
+                    "date TEXT NOT NULL)"
         )
-        defaultQuests.forEach { db.insert(TABLE, null, toValues(it)) }
+        val today = currentDay().dateKey()
+        defaultQuests.forEach { db.insert(TABLE, null, toValues(it.copy(date = today))) }
     }
 
     // Called when DB_VERSION goes up: simple approach is to rebuild the table.
@@ -45,7 +51,8 @@ class TaskDatabase(context: Context) :
                         monster = c.getString(c.getColumnIndexOrThrow("monster")),
                         afternoon = c.getInt(c.getColumnIndexOrThrow("afternoon")) == 1,
                         done = c.getInt(c.getColumnIndexOrThrow("done")) == 1,
-                        image = imageRes(c.getString(c.getColumnIndexOrThrow("image")))
+                        image = imageRes(c.getString(c.getColumnIndexOrThrow("image"))),
+                        date = c.getString(c.getColumnIndexOrThrow("date"))
                     )
                 )
             }
@@ -73,11 +80,12 @@ class TaskDatabase(context: Context) :
         put("afternoon", if (q.afternoon) 1 else 0)
         put("done", if (q.done) 1 else 0)
         put("image", imageName(q.image))
+        put("date", q.date)
     }
 
     companion object {
         private const val DB_NAME = "marioplan.db"
-        private const val DB_VERSION = 1
+        private const val DB_VERSION = 3
         private const val TABLE = "quests"
 
         // Drawable ids can change between builds, so the database stores a name instead.
