@@ -119,16 +119,10 @@ fun AdventureApp() {
                     completed = completed,
                     onToggle = toggle,
                     onAdd = { showAdd = true },
-                    // Explicit intent: open LevelMapActivity and send it the tasks as extras.
+                    // Explicit intent: open LevelMapActivity and send it only the selected day.
+                    // The map reads its tasks from the database.
                     onMap = {
                         val intent = Intent(context, LevelMapActivity::class.java).apply {
-                            putExtra("ids", dayQuests.map { it.id }.toIntArray())
-                            putExtra("titles", dayQuests.map { it.title }.toTypedArray())
-                            putExtra("times", dayQuests.map { it.time }.toTypedArray())
-                            putExtra("monsters", dayQuests.map { it.monster }.toTypedArray())
-                            putExtra("afternoon", dayQuests.map { it.afternoon }.toBooleanArray())
-                            putExtra("done", dayQuests.map { it.done }.toBooleanArray())
-                            putExtra("images", dayQuests.map { it.image }.toIntArray())
                             putExtra("year", selected.year)
                             putExtra("month", selected.month)
                             putExtra("day", selected.day)
