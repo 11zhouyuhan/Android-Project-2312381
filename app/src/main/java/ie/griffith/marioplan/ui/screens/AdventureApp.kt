@@ -16,6 +16,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -37,10 +38,10 @@ fun AdventureApp() {
     // SQLite database: every change to a task is also saved here.
     val db = remember { TaskDatabase(context) }
     // State: which screen is shown. When it changes, Compose redraws the screen.
-    var screen by remember { mutableStateOf(Screen.Home) }
+    var screen by rememberSaveable { mutableStateOf(Screen.Home) }
     var today by remember { mutableStateOf(currentDay()) }
-    var selected by remember { mutableStateOf(today) }
-    var showAdd by remember { mutableStateOf(false) }
+    var selected by rememberSaveable { mutableStateOf(today) }
+    var showAdd by rememberSaveable { mutableStateOf(false) }
     // Keep "today" in step with the phone / emulator clock.
     // If the date changes (e.g. after midnight) the calendar moves on by itself.
     LaunchedEffect(Unit) {

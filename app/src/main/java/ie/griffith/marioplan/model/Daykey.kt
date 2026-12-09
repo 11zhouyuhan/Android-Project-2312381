@@ -2,9 +2,10 @@ package ie.griffith.marioplan.model
 
 import java.util.Calendar
 import java.util.Locale
+import java.io.Serializable
 
 // A calendar day. month is 0-based, the same as java.util.Calendar.
-data class DayKey(val year: Int, val month: Int, val day: Int) {
+data class DayKey(val year: Int, val month: Int, val day: Int) : Serializable {
     private fun toCalendar(): Calendar =
         Calendar.getInstance().apply { clear(); set(year, month, day) }
     fun monthName(): String =
