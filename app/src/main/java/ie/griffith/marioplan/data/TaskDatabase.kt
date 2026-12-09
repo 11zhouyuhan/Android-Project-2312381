@@ -8,6 +8,13 @@ import ie.griffith.marioplan.R
 import ie.griffith.marioplan.model.DayKey
 import ie.griffith.marioplan.model.Quest
 import ie.griffith.marioplan.model.currentDay
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.util.concurrent.Executors
 
 // Turns a calendar day into the text saved in the database.
 fun DayKey.dateKey(): String = "$year-$month-$day"
@@ -40,8 +47,17 @@ class TaskDatabase(context: Context) :
         }
     }
 
-    // Reads every saved quest, oldest first.
-    fun getAll(): List<Quest> {
+    // Reads every saved quest in the background, then hands the list
+    // to onLoaded on the main thread.
+    fun loadAll(onLoaded: (List<Quest>) -> Unit) {
+        scope.launch {
+            val list = queryAll()
+            withContext(Dispatchers.Main) { onLoaded(list) }
+        }
+    }
+
+    // The actual query. It must only be called on the database thread.
+    private fun queryAll(): List<Quest> {
         val list = mutableListOf<Quest>()
         readableDatabase.query(TABLE, null, null, null, null, null, "id ASC").use { c ->
             while (c.moveToNext()) {
@@ -65,17 +81,21 @@ class TaskDatabase(context: Context) :
 
     // Saves a new quest.
     fun insert(quest: Quest) {
-        writableDatabase.insert(TABLE, null, toValues(quest))
+        scope.launch { writableDatabase.insert(TABLE, null, toValues(quest)) }
     }
     // Updates only the done flag of one quest.
     fun updateDone(id: Int, done: Boolean) {
-        val values = ContentValues().apply { put("done", if (done) 1 else 0) }
-        writableDatabase.update(TABLE, values, "id = ?", arrayOf(id.toString()))
+        scope.launch {
+            val values = ContentValues().apply { put("done", if (done) 1 else 0) }
+            writableDatabase.update(TABLE, values, "id = ?", arrayOf(id.toString()))
+        }
     }
     // Updates only the number of hits the monster of one quest has taken.
     fun updateHits(id: Int, hits: Int) {
-        val values = ContentValues().apply { put("hits", hits) }
-        writableDatabase.update(TABLE, values, "id = ?", arrayOf(id.toString()))
+        scope.launch {
+            val values = ContentValues().apply { put("hits", hits) }
+            writableDatabase.update(TABLE, values, "id = ?", arrayOf(id.toString()))
+        }
     }
 
     // Turns a Quest into database columns.
@@ -95,6 +115,11 @@ class TaskDatabase(context: Context) :
         private const val DB_NAME = "marioplan.db"
         private const val DB_VERSION = 4
         private const val TABLE = "quests"
+        // One background thread for all database work: operations run one after
+        // another, in order, and are not canceled when a screen closes.
+        private val scope = CoroutineScope(
+            SupervisorJob() + Executors.newSingleThreadExecutor().asCoroutineDispatcher()
+        )
 
         // Drawable ids can change between builds, so the database stores a name instead.
         private val images = mapOf(
@@ -114,11 +139,16 @@ class TaskDatabase(context: Context) :
 
         // The five starter quests, inserted only when the database is first created.
         val defaultQuests = listOf(
-            Quest(1, "Read 10 pages", "08:00", "Moss slime", false, true, R.drawable.monster_slime),
-            Quest(2, "Review lecture notes", "09:30", "Cloud bat", false, true, R.drawable.monster_bat),
-            Quest(3, "Drink 2L of water", "11:00", "Coral crab", false, true, R.drawable.monster_crab),
-            Quest(4, "Finish app wireframes", "14:00", "Mist ghost", true, false, R.drawable.monster_ghost),
-            Quest(5, "Walk for 20 minutes", "16:30", "Amber blob", true, false, R.drawable.monster_blob)
+            Quest(1, "Read 10 pages", "08:00", "Moss slime",
+                afternoon = false, done = true, image = R.drawable.monster_slime),
+            Quest(2, "Review lecture notes", "09:30", "Cloud bat",
+                afternoon = false, done = true, image = R.drawable.monster_bat),
+            Quest(3, "Drink 2L of water", "11:00", "Coral crab",
+                afternoon = false, done = true, image = R.drawable.monster_crab),
+            Quest(4, "Finish app wireframes", "14:00", "Mist ghost",
+                afternoon = true, done = false, image = R.drawable.monster_ghost),
+            Quest(5, "Walk for 20 minutes", "16:30", "Amber blob",
+                afternoon = true, done = false, image = R.drawable.monster_blob)
         )
     }
 }

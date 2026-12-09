@@ -51,7 +51,7 @@ class LevelMapActivity : ComponentActivity() {
         // The tasks come from the database (not from the intent), so they are
         // always up to date, even after the screen has been rotated.
         val dayKey = selected.dateKey()
-        quests.addAll(db.getAll().filter { it.date == dayKey })
+        db.loadAll { all -> quests.addAll(all.filter { it.date == dayKey }) }
         // Sensor setup: get the system sensor service and create the shake detector.
         sensorManager = getSystemService(SENSOR_SERVICE) as SensorManager
         shakeDetector = ShakeDetector(

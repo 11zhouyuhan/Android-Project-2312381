@@ -30,6 +30,7 @@ import ie.griffith.marioplan.model.Screen
 import ie.griffith.marioplan.model.currentDay
 import ie.griffith.marioplan.ui.components.AddQuestDialog
 import kotlinx.coroutines.delay
+import kotlin.time.Duration.Companion.seconds
 
 // Root composable: holds the app state and switches between the three screens (Home, Map, Progress).
 @Composable
@@ -46,7 +47,7 @@ fun AdventureApp() {
     // If the date changes (e.g. after midnight) the calendar moves on by itself.
     LaunchedEffect(Unit) {
         while (true) {
-            delay(30_000)
+            delay(30.seconds)
             val now = currentDay()
             if (now != today) {
                 if (selected == today) selected = now
@@ -56,8 +57,13 @@ fun AdventureApp() {
     }
     // The list of tasks, loaded from the database when the app starts.
     // mutableStateListOf makes the UI update when a task changes.
-    val quests = remember {
-        mutableStateListOf<Quest>().apply { addAll(db.getAll()) }
+    val quests = remember { mutableStateListOf<Quest>() }
+    // The tasks are read from the database in the background and appear when ready.
+    LaunchedEffect(Unit) {
+        db.loadAll { loaded ->
+            quests.clear()
+            quests.addAll(loaded)
+        }
     }
     // Only the tasks of the day chosen in the calendar are shown.
     val selectedKey = selected.dateKey()
