@@ -15,7 +15,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import ie.griffith.marioplan.data.TaskDatabase
@@ -33,7 +33,7 @@ class LevelMapActivity : ComponentActivity() {
     private val quests = mutableStateListOf<Quest>()
 
     // Strength of the current movement (0..1) for the power bar.
-    private val shakePower = mutableStateOf(0f)
+    private val shakePower = mutableFloatStateOf(0f)
     private lateinit var sensorManager: SensorManager
     private lateinit var shakeDetector: ShakeDetector
     // Database that stores the tasks, so a defeated monster is saved at once.
@@ -59,7 +59,7 @@ class LevelMapActivity : ComponentActivity() {
             onForce = { force ->
                 // The power bar rises at once and falls slowly.
                 val level = (force / MAX_FORCE).coerceIn(0f, 1f)
-                shakePower.value = max(level, shakePower.value * 0.85f)
+                shakePower.floatValue = max(level, shakePower.floatValue * 0.85f)
             }
         )
         setContent {
@@ -99,7 +99,7 @@ class LevelMapActivity : ComponentActivity() {
                             },
                             onProgress = { sendResultAndFinish(quests, true) },
                             onBack = { sendResultAndFinish(quests, false) },
-                            shakePower = shakePower.value,
+                            shakePower = shakePower.floatValue,
                             hits = currentHits,
                             hitsNeeded = HITS_NEEDED
                         )
