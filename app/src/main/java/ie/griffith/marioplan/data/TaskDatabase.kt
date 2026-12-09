@@ -26,16 +26,18 @@ class TaskDatabase(context: Context) :
                     "afternoon INTEGER NOT NULL, " +
                     "done INTEGER NOT NULL, " +
                     "image TEXT NOT NULL, " +
-                    "date TEXT NOT NULL)"
+                    "date TEXT NOT NULL, " +
+                    "hits INTEGER NOT NULL DEFAULT 0)"
         )
         val today = currentDay().dateKey()
         defaultQuests.forEach { db.insert(TABLE, null, toValues(it.copy(date = today))) }
     }
 
-    // Called when DB_VERSION goes up: simple approach is to rebuild the table.
+    // Called when DB_VERSION goes up: keep the saved tasks and only add what is new.
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        db.execSQL("DROP TABLE IF EXISTS $TABLE")
-        onCreate(db)
+        if (oldVersion < 4) {
+            db.execSQL("ALTER TABLE $TABLE ADD COLUMN hits INTEGER NOT NULL DEFAULT 0")
+        }
     }
 
     // Reads every saved quest, oldest first.
@@ -52,7 +54,8 @@ class TaskDatabase(context: Context) :
                         afternoon = c.getInt(c.getColumnIndexOrThrow("afternoon")) == 1,
                         done = c.getInt(c.getColumnIndexOrThrow("done")) == 1,
                         image = imageRes(c.getString(c.getColumnIndexOrThrow("image"))),
-                        date = c.getString(c.getColumnIndexOrThrow("date"))
+                        date = c.getString(c.getColumnIndexOrThrow("date")),
+                        hits = c.getInt(c.getColumnIndexOrThrow("hits"))
                     )
                 )
             }
@@ -64,10 +67,14 @@ class TaskDatabase(context: Context) :
     fun insert(quest: Quest) {
         writableDatabase.insert(TABLE, null, toValues(quest))
     }
-
     // Updates only the done flag of one quest.
     fun updateDone(id: Int, done: Boolean) {
         val values = ContentValues().apply { put("done", if (done) 1 else 0) }
+        writableDatabase.update(TABLE, values, "id = ?", arrayOf(id.toString()))
+    }
+    // Updates only the number of hits the monster of one quest has taken.
+    fun updateHits(id: Int, hits: Int) {
+        val values = ContentValues().apply { put("hits", hits) }
         writableDatabase.update(TABLE, values, "id = ?", arrayOf(id.toString()))
     }
 
@@ -81,11 +88,12 @@ class TaskDatabase(context: Context) :
         put("done", if (q.done) 1 else 0)
         put("image", imageName(q.image))
         put("date", q.date)
+        put("hits", q.hits)
     }
 
     companion object {
         private const val DB_NAME = "marioplan.db"
-        private const val DB_VERSION = 3
+        private const val DB_VERSION = 4
         private const val TABLE = "quests"
 
         // Drawable ids can change between builds, so the database stores a name instead.

@@ -10,5 +10,6 @@ data class Quest(
     val afternoon: Boolean,
     val done: Boolean,
     @DrawableRes val image: Int,
-    val date: String = ""
+    val date: String = "",
+    val hits: Int = 0
 )

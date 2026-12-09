@@ -18,6 +18,8 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import ie.griffith.marioplan.data.TaskDatabase
+import ie.griffith.marioplan.data.dateKey
 import ie.griffith.marioplan.model.DayKey
 import ie.griffith.marioplan.model.Quest
 import ie.griffith.marioplan.sensor.ShakeDetector
@@ -25,37 +27,31 @@ import ie.griffith.marioplan.ui.screens.MapScreen
 import ie.griffith.marioplan.ui.theme.AdventureTheme
 import kotlin.math.max
 
-//opened with an explicit intent from the Calendar Home screen.
+//Opened with an explicit intent from the Calendar Home screen.
 class LevelMapActivity : ComponentActivity() {
 
     private val quests = mutableStateListOf<Quest>()
-
-    // Hits the current monster has taken (0..HITS_NEEDED).
-    private val hits = mutableStateOf(0)
 
     // Strength of the current movement (0..1) for the power bar.
     private val shakePower = mutableStateOf(0f)
     private lateinit var sensorManager: SensorManager
     private lateinit var shakeDetector: ShakeDetector
+    // Database that stores the tasks, so a defeated monster is saved at once.
+    private lateinit var db: TaskDatabase
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val ids = intent.getIntArrayExtra("ids") ?: intArrayOf()
-        val titles = intent.getStringArrayExtra("titles") ?: emptyArray()
-        val times = intent.getStringArrayExtra("times") ?: emptyArray()
-        val monsters = intent.getStringArrayExtra("monsters") ?: emptyArray()
-        val afternoon = intent.getBooleanArrayExtra("afternoon") ?: booleanArrayOf()
-        val done = intent.getBooleanArrayExtra("done") ?: booleanArrayOf()
-        val images = intent.getIntArrayExtra("images") ?: intArrayOf()
+        db = TaskDatabase(this)
+        // The day chosen on the Home screen arrives as intent extras.
         val selected = DayKey(
             intent.getIntExtra("year", 2026),
             intent.getIntExtra("month", 0),
             intent.getIntExtra("day", 1)
         )
-        val startQuests = ids.indices.map { i ->
-            Quest(ids[i], titles[i], times[i], monsters[i], afternoon[i], done[i], images[i])
-        }
-        quests.addAll(startQuests)
+        // The tasks come from the database (not from the intent), so they are
+        // always up to date, even after the screen has been rotated.
+        val dayKey = selected.dateKey()
+        quests.addAll(db.getAll().filter { it.date == dayKey })
         // Sensor setup: get the system sensor service and create the shake detector.
         sensorManager = getSystemService(SENSOR_SERVICE) as SensorManager
         shakeDetector = ShakeDetector(
@@ -70,6 +66,8 @@ class LevelMapActivity : ComponentActivity() {
             AdventureTheme {
                 val completed = quests.count { it.done }
                 val progress = if (quests.isEmpty()) 0f else completed.toFloat() / quests.size
+                // Hits already taken by the monster that will be hit next.
+                val currentHits = quests.firstOrNull { !it.done }?.hits ?: 0
                 BackHandler { sendResultAndFinish(quests, false) }
                 Surface(
                     modifier = Modifier.fillMaxSize(),
@@ -89,14 +87,20 @@ class LevelMapActivity : ComponentActivity() {
                             onToggle = { id ->
                                 val index = quests.indexOfFirst { it.id == id }
                                 if (index >= 0) {
-                                    quests[index] = quests[index].copy(done = !quests[index].done)
+                                    // Flip the task, reset its hits and save both in the database.
+                                    val updated = quests[index].copy(
+                                        done = !quests[index].done,
+                                        hits = 0
+                                    )
+                                    quests[index] = updated
+                                    db.updateDone(updated.id, updated.done)
+                                    db.updateHits(updated.id, 0)
                                 }
-                                hits.value = 0
                             },
                             onProgress = { sendResultAndFinish(quests, true) },
                             onBack = { sendResultAndFinish(quests, false) },
                             shakePower = shakePower.value,
-                            hits = hits.value,
+                            hits = currentHits,
                             hitsNeeded = HITS_NEEDED
                         )
                     }
@@ -104,7 +108,6 @@ class LevelMapActivity : ComponentActivity() {
             }
         }
     }
-
     // Start listening when the screen is visible
     override fun onResume() {
         super.onResume()
@@ -123,21 +126,32 @@ class LevelMapActivity : ComponentActivity() {
         super.onPause()
         sensorManager.unregisterListener(shakeDetector)
     }
-
     // Each shake hits the first monster that is not defeated yet.
-    // After HITS_NEEDED hits the monster is defeated and its task is done.
+    // The hits are saved in the database; after HITS_NEEDED hits the monster
+    // is defeated and its task is done.
     private fun hitMonster() {
         val index = quests.indexOfFirst { !it.done }
         if (index < 0) {
-            Toast.makeText(this, "All monsters are already defeated", Toast.LENGTH_SHORT).show()
+            val message = if (quests.isEmpty()) {
+                "No quests on this day"
+            } else {
+                "All monsters are already defeated"
+            }
+            Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
             return
         }
-        hits.value = hits.value + 1
-        if (hits.value >= HITS_NEEDED) {
-            quests[index] = quests[index].copy(done = true)
-            hits.value = 0
-            Toast.makeText(this, "You defeated ${quests[index].monster}!", Toast.LENGTH_SHORT)
-                .show()
+        val quest = quests[index]
+        val newHits = quest.hits + 1
+        if (newHits >= HITS_NEEDED) {
+            // Defeated: mark the task as done and clear its hits.
+            quests[index] = quest.copy(done = true, hits = 0)
+            db.updateDone(quest.id, true)
+            db.updateHits(quest.id, 0)
+            Toast.makeText(this, "You defeated ${quest.monster}!", Toast.LENGTH_SHORT).show()
+        } else {
+            // Not defeated yet: keep the new hit count so the health bar is remembered.
+            quests[index] = quest.copy(hits = newHits)
+            db.updateHits(quest.id, newHits)
         }
     }
 
