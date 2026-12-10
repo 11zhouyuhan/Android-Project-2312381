@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ie.griffith.marioplan.R
 
+// Card with a star, "x/y tasks completed", the percentage and a progress bar.
 @Composable
 fun ProgressSummary(completed: Int, total: Int, progress: Float) {
     PaperCard(color = MaterialTheme.colorScheme.surfaceVariant) {
@@ -56,6 +57,8 @@ fun ProgressSummary(completed: Int, total: Int, progress: Float) {
         }
     }
 }
+// A custom progress bar: an empty gray track with a purple bar on top.
+// progress is between 0f and 1f; coerceIn keeps it in that range.
 @Composable
 fun ProgressTrack(progress: Float) {
     Box(

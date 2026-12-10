@@ -31,9 +31,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-//Reusable pieces
+// Reusable pieces used on several screens.
+// Top of a screen: small label, big title and a picture in a rounded box.
 @Composable
- fun Header(kicker: String, title: String, @DrawableRes icon: Int) {
+fun Header(kicker: String, title: String, @DrawableRes icon: Int) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -70,8 +71,10 @@ import androidx.compose.ui.unit.sp
         }
     }
 }
+// A rounded "paper" card that other composables put their content into.
+// content is a lambda with receiver (ColumnScope), so the caller can place children in a Column.
 @Composable
- fun PaperCard(
+fun PaperCard(
     modifier: Modifier = Modifier,
     color: Color = MaterialTheme.colorScheme.surface,
     padding: Dp = 12.dp,
@@ -86,8 +89,9 @@ import androidx.compose.ui.unit.sp
         content = content
     )
 }
+// The app's button: icon + text. secondary = true gives the lighter style.
 @Composable
- fun MainButton(
+fun MainButton(
     text: String,
     @DrawableRes icon: Int,
     modifier: Modifier = Modifier,

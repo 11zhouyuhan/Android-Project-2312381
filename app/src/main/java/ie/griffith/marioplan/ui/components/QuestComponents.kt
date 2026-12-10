@@ -22,8 +22,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ie.griffith.marioplan.model.Quest
 
+// Small heading above a list, e.g. "MORNING   2 of 3 complete".
 @Composable
- fun SectionLabel(label: String, quests: List<Quest>) {
+fun SectionLabel(label: String, quests: List<Quest>) {
     Row(Modifier.fillMaxWidth()) {
         Text(
             label,
@@ -39,8 +40,10 @@ import ie.griffith.marioplan.model.Quest
         )
     }
 }
+// One task row: checkbox, title, time and monster name, and the monster picture.
+// Tapping anywhere on the row calls onToggle (state hoisting: the parent owns the data).
 @Composable
- fun QuestRow(quest: Quest, onToggle: () -> Unit) {
+fun QuestRow(quest: Quest, onToggle: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()

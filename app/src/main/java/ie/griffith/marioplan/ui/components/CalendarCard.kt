@@ -26,10 +26,13 @@ import ie.griffith.marioplan.R
 import ie.griffith.marioplan.model.DayKey
 import java.util.Calendar
 
+// Month calendar. Tapping a day calls onDay with that day; the selected day is
+// filled and today has an outline.
 @Composable
- fun CalendarCard(today: DayKey, selected: DayKey, onDay: (DayKey) -> Unit) {
+fun CalendarCard(today: DayKey, selected: DayKey, onDay: (DayKey) -> Unit) {
     // The month shown is always the real current month of the device.
     val first = Calendar.getInstance().apply { clear(); set(today.year, today.month, 1) }
+    // Number of empty cells before day 1 and number of rows (weeks) needed.
     val offset = first.get(Calendar.DAY_OF_WEEK) - 1 // Sunday = 0
     val daysInMonth = first.getActualMaximum(Calendar.DAY_OF_MONTH)
     val weeks = (offset + daysInMonth + 6) / 7
@@ -42,6 +45,7 @@ import java.util.Calendar
             color = MaterialTheme.colorScheme.onSurface
         )
         Spacer(Modifier.height(6.dp))
+        // Row of weekday letters.
         Row {
             listOf("S", "M", "T", "W", "T", "F", "S").forEach {
                 Text(
@@ -54,9 +58,11 @@ import java.util.Calendar
             }
         }
         Spacer(Modifier.height(2.dp))
+        // One row per week, seven cells per row.
         repeat(weeks) { week ->
             Row(Modifier.fillMaxWidth()) {
                 repeat(7) { weekday ->
+                    // Day number of this cell (cells outside the month are not valid).
                     val date = week * 7 + weekday - offset + 1
                     val valid = date in 1..daysInMonth
                     val isSelected = valid &&
@@ -64,6 +70,7 @@ import java.util.Calendar
                             selected.month == today.month &&
                             selected.day == date
                     val isToday = valid && date == today.day
+                    // One day cell: the color depends on whether it is selected, valid or empty.
                     Box(
                         modifier = Modifier
                             .weight(1f)

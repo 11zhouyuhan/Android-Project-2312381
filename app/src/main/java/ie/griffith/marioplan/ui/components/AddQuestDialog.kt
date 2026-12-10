@@ -18,12 +18,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
-// Add task dialog
+// Dialog for adding a task. It only collects the text and the morning/afternoon choice;
+// the parent decides what to do with them (onAdd) and when to close it (onDismiss).
 @Composable
- fun AddQuestDialog(
+fun AddQuestDialog(
     onDismiss: () -> Unit,
     onAdd: (String, Boolean) -> Unit
 ) {
+    // State of the two inputs. They live only while the dialog is open.
     var title by remember { mutableStateOf("") }
     var afternoon by remember { mutableStateOf(false) }
     AlertDialog(
@@ -31,6 +33,7 @@ import androidx.compose.ui.unit.dp
         title = { Text("A new adventure") },
         text = {
             Column {
+                // TextField pattern: show the state, update it in onValueChange.
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it },
@@ -47,6 +50,7 @@ import androidx.compose.ui.unit.dp
                 }
             }
         },
+        // The Add button is disabled while the text is empty.
         confirmButton = {
             TextButton(
                 enabled = title.isNotBlank(),

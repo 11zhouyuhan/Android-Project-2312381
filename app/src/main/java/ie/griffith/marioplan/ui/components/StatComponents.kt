@@ -23,8 +23,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ie.griffith.marioplan.R
 
+// Card with a big number and two lines of text, used on the Progress screen.
 @Composable
- fun StatCard(
+fun StatCard(
     value: String,
     title: String,
     subtitle: String,
@@ -51,8 +52,9 @@ import ie.griffith.marioplan.R
         )
     }
 }
+// A reward badge. It is shown faded and marked LOCKED until it is earned.
 @Composable
- fun RewardCard(
+fun RewardCard(
     title: String,
     @DrawableRes icon: Int,
     earned: Boolean,
